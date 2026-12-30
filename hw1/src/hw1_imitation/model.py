@@ -79,7 +79,7 @@ class MSEPolicy(BasePolicy):
         *,
         num_steps: int = 10,
     ) -> torch.Tensor:
-        raise NotImplementedError
+        return self.net(state)
 
 
 class FlowMatchingPolicy(BasePolicy):
