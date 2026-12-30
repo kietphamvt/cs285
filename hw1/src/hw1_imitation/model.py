@@ -57,14 +57,14 @@ class MSEPolicy(BasePolicy):
         layers.append(nn.Linear(dims[-1], chunk_size * action_dim))
         layers.append(nn.Unflatten(-1, (chunk_size, action_dim)))
 
-        nn.net = nn.Sequential(*layers)
+        self.net = nn.Sequential(*layers)
 
     def compute_loss(
         self,
         state: torch.Tensor,
         action_chunk: torch.Tensor,
     ) -> torch.Tensor:
-        predicted_action_chunk = nn.net(state)
+        predicted_action_chunk = self.net(state)
         loss = nn.functional.mse_loss(
           predicted_action_chunk,
           action_chunk,
