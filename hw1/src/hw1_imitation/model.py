@@ -17,6 +17,7 @@ class BasePolicy(nn.Module, metaclass=abc.ABCMeta):
         self.state_dim = state_dim
         self.action_dim = action_dim
         self.chunk_size = chunk_size
+        self.net = None
 
     @abc.abstractmethod
     def compute_loss(

@@ -13,6 +13,9 @@ import tyro
 import wandb
 from torch.utils.data import DataLoader
 
+import torch.optim as optim
+from torch.optim.lr_scheduler import CosineAnnealingLR
+
 from hw1_imitation.data import (
     Normalizer,
     PushtChunkDataset,
@@ -128,6 +131,14 @@ def run_training(config: TrainConfig) -> None:
     logger = Logger(log_dir)
 
     ### TODO: PUT YOUR MAIN TRAINING LOOP HERE ###
+    optimizer = optim.AdamW(
+      model.net.parameters(),
+      lr=3e-4,
+      weight_decay=1e-2
+    )
+    scheduler = CosineAnnealingLR(optimizer, T_max=10)
+    for step, batch in enumerate(loader):
+      optimizer.zero_grad(set_to_none=True)
 
     logger.dump_for_grading()
 
