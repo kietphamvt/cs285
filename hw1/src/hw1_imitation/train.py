@@ -136,7 +136,9 @@ def run_training(config: TrainConfig) -> None:
       lr=3e-4,
       weight_decay=1e-2
     )
-    scheduler = CosineAnnealingLR(optimizer, T_max=10)
+    scheduler = CosineAnnealingLR(
+      optimizer,
+      T_max=config.num_epochs * len(loader))
   
     for epoch in range(1, config.num_epochs + 1):
       epoch_loss = 0.0
