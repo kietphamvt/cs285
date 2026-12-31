@@ -137,8 +137,24 @@ def run_training(config: TrainConfig) -> None:
       weight_decay=1e-2
     )
     scheduler = CosineAnnealingLR(optimizer, T_max=10)
-    for step, batch in enumerate(loader):
-      optimizer.zero_grad(set_to_none=True)
+  
+    for epoch in range(config.num_epochs):
+      epoch_loss = 0.0
+      for step, batch in enumerate(loader):
+        optimizer.zero_grad(set_to_none=True)
+        state, action = batch
+        state = state.to(device, non_blocking = True)
+        action_chunk = action.to(device, non_blocking = True)
+        loss = model.compute_loss(state, action_chunk)
+        loss.backward()
+        optimizer.step()
+        scheduler.step()
+
+        epoch_loss += loss.item()
+      
+      wandb.log({
+        "train/loss": epoch_loss / len(loader),
+      }, step = epoch)
 
     logger.dump_for_grading()
 
