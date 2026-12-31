@@ -23,7 +23,7 @@ from hw1_imitation.data import (
     load_pusht_zarr,
 )
 from hw1_imitation.model import build_policy, PolicyType
-from hw1_imitation.evaluation import Logger
+from hw1_imitation.evaluation import Logger, evaluate_policy
 
 LOGDIR_PREFIX = "exp"
 
@@ -138,7 +138,7 @@ def run_training(config: TrainConfig) -> None:
     )
     scheduler = CosineAnnealingLR(optimizer, T_max=10)
   
-    for epoch in range(config.num_epochs):
+    for epoch in range(1, config.num_epochs + 1):
       epoch_loss = 0.0
       for step, batch in enumerate(loader):
         optimizer.zero_grad(set_to_none=True)
@@ -151,6 +151,19 @@ def run_training(config: TrainConfig) -> None:
         scheduler.step()
 
         epoch_loss += loss.item()
+
+      if (epoch % 100 == 0):
+        evaluate_policy(
+          model,
+          normalizer, 
+          device, 
+          config.chunk_size, 
+          config.video_size, 
+          config.num_video_episodes, 
+          config.flow_num_steps, 
+          epoch, 
+          logger
+        )
       
       wandb.log({
         "train/loss": epoch_loss / len(loader),
