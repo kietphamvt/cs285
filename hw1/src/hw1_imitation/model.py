@@ -6,7 +6,7 @@ import abc
 from typing import Literal, TypeAlias
 
 import torch
-from torch import nn
+from torch import nn, randn_like
 
 
 class BasePolicy(nn.Module, metaclass=abc.ABCMeta):
@@ -73,7 +73,7 @@ class MSEPolicy(BasePolicy):
         )
         return loss
 
-
+    @torch.no_grad()
     def sample_actions(
         self,
         state: torch.Tensor,
@@ -96,20 +96,60 @@ class FlowMatchingPolicy(BasePolicy):
     ) -> None:
         super().__init__(state_dim, action_dim, chunk_size)
 
+        # Construct neural network
+        layers = []
+        dims = (state_dim + 1 + action_dim * chunk_size, *hidden_dims)
+        for in_dim, out_dim in zip(dims[:-1], dims[1:]):
+          layers.append(nn.Linear(in_dim, out_dim))
+          layers.append(nn.ReLU())
+
+        layers.append(nn.Linear(dims[-1], chunk_size * action_dim))
+        layers.append(nn.Unflatten(-1, (chunk_size, action_dim)))
+
+        self.net = nn.Sequential(*layers)
+
     def compute_loss(
         self,
         state: torch.Tensor,
         action_chunk: torch.Tensor,
     ) -> torch.Tensor:
-        raise NotImplementedError
+        noise = randn_like(action_chunk)
+        diff_noise = action_chunk - noise
+        ## Construct input
+        batch_size = state.shape[0]
+        tau = torch.rand(batch_size, 1, device=state.device)
+        action_chunk_tau = (
+            tau.unsqueeze(-1) * action_chunk + (1 - tau.unsqueeze(-1)) * noise
+        )
+        action_chunk_tau_flat = action_chunk_tau.reshape(batch_size, -1)
+        input = torch.cat([state, tau, action_chunk_tau_flat], dim = -1)
+        predicted_diff_noise = self.net(input)
+        return nn.functional.mse_loss(
+            predicted_diff_noise, 
+            diff_noise, 
+            reduction = "mean"
+        )
 
+    @torch.no_grad()
     def sample_actions(
         self,
         state: torch.Tensor,
         *,
         num_steps: int = 10,
     ) -> torch.Tensor:
-        raise NotImplementedError
+        batch_size = state.shape[0]
+        action_chunk_noise = torch.randn_like(torch.Tensor(
+            batch_size,
+            self.chunk_size,
+            self.action_dim))
+        for tau in torch.linspace(0, 1, num_steps):
+          tau_tensor = torch.ones(batch_size, 1, device=state.device) * tau
+          input = torch.cat(
+              [state, tau_tensor, action_chunk_noise.reshape(batch_size, -1)],
+              dim = -1)
+          velocity = self.net(input)
+          action_chunk_noise += velocity * (1.0 / num_steps)
+        return action_chunk_noise
 
 
 PolicyType: TypeAlias = Literal["mse", "flow"]
